@@ -17,6 +17,10 @@ import 'package:primhub/api/token.dart';
 class ExportFunctions {
   static String _sanitizeText(String text) {
     return text
+        // Eliminar caracteres de control ilegales en XML 1.0 (0x00-0x08, 0x0B, 0x0C, 0x0E-0x1F, 0x7F, FFFE, FFFF)
+        .replaceAll(RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uFFFE\uFFFF]'), '')
+        // Normalizar saltos de línea y tabulaciones a espacios simples
+        .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
         .replaceAll('“', '"')
         .replaceAll('”', '"')
         .replaceAll('‘', "'")
@@ -24,7 +28,8 @@ class ExportFunctions {
         .replaceAll('–', '-')
         .replaceAll('—', '-')
         .replaceAll('•', '*')
-        .replaceAll('\u2022', '*');
+        .replaceAll('\u2022', '*')
+        .trim();
   }
 
   static List<List<String>> _prepareData(List<Map<String, dynamic>> requests, {bool isMyRequests = false, bool isPdf = false}) {
@@ -206,8 +211,9 @@ class ExportFunctions {
 
   static Future<void> _saveFile(List<int> bytes, String fileName, BuildContext context, String mimeType) async {
     try {
+      final Uint8List uint8Bytes = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
       if (kIsWeb) {
-        final blob = html.Blob([bytes], mimeType);
+        final blob = html.Blob([uint8Bytes], mimeType);
         final url = html.Url.createObjectUrlFromBlob(blob);
         final anchor = html.AnchorElement(href: url)
           ..setAttribute("download", fileName)
@@ -225,7 +231,7 @@ class ExportFunctions {
 
         if (outputFile != null) {
           final file = File(outputFile);
-          await file.writeAsBytes(bytes);
+          await file.writeAsBytes(uint8Bytes);
           if (context.mounted) {
             ToastMessage.show(context: context, message: 'Archivo guardado exitosamente en: $outputFile', type: ToastType.help);
           }
@@ -244,9 +250,16 @@ class ExportFunctions {
       rows.add([]);
       rows.add(['Generado desde Primhub']);
       
-      String csv = rows.map((r) => r.map((c) => '"${c.toString().replaceAll('"', '""')}"').join(',')).join('\n');
-      // Añadir BOM para que excel detecte el UTF-8 correctamente
-      final bytes = [0xEF, 0xBB, 0xBF] + utf8.encode(csv);
+      String csv = rows
+          .map((r) => r.map((c) => '"${_sanitizeText(c.toString()).replaceAll('"', '""')}"').join(','))
+          .join('\r\n');
+      // Añadir BOM UTF-8 como Uint8List para que el navegador y cualquier versión de Excel lo decodifiquen bien
+      final encodedCsv = utf8.encode(csv);
+      final bytes = Uint8List(3 + encodedCsv.length);
+      bytes[0] = 0xEF;
+      bytes[1] = 0xBB;
+      bytes[2] = 0xBF;
+      bytes.setRange(3, bytes.length, encodedCsv);
       final dateStr = DateTime.now().toString().split(' ')[0];
       await _saveFile(bytes, 'Horas de Soporte - $dateStr.csv', context, 'text/csv;charset=utf-8');
     } catch (e) {
@@ -266,27 +279,45 @@ class ExportFunctions {
         excel.delete('Sheet1');
       }
 
-      // Agregando las filas al sheet
+      // Agregando las filas al sheet sanitizadas para evitar caracteres inválidos en XML
       for (var row in rows) {
-        sheetObject.appendRow(row.map((e) => TextCellValue(e)).toList());
+        sheetObject.appendRow(row.map((e) => TextCellValue(_sanitizeText(e))).toList());
       }
       
       sheetObject.appendRow([TextCellValue('')]);
       sheetObject.appendRow([TextCellValue('Generado desde Primhub')]);
 
       if (rows.isNotEmpty) {
+        final arialFont = getFontFamily(FontFamily.Arial);
         final headerRow = rows.first;
         final headerStyle = CellStyle(
+          fontFamily: arialFont,
+          fontSize: 10,
           bold: true,
           fontColorHex: ExcelColor.white,
           backgroundColorHex: ExcelColor.blueGrey800,
           verticalAlign: VerticalAlign.Center,
           horizontalAlign: HorizontalAlign.Left,
         );
+        final dataStyle = CellStyle(
+          fontFamily: arialFont,
+          fontSize: 10,
+          verticalAlign: VerticalAlign.Center,
+          horizontalAlign: HorizontalAlign.Left,
+        );
+
+        final int totalSheetRows = rows.length + 2;
 
         for (int i = 0; i < headerRow.length; i++) {
           final cell = sheetObject.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
           cell.cellStyle = headerStyle;
+
+          for (int r = 1; r < totalSheetRows; r++) {
+            final dataCell = sheetObject.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: r));
+            if (dataCell.value != null || r < rows.length) {
+              dataCell.cellStyle = dataStyle;
+            }
+          }
 
           final header = headerRow[i];
           int maxLen = header.length;
@@ -351,8 +382,13 @@ class ExportFunctions {
           sheetObject.setColumnWidth(i, colWidth);
         }
 
-        sheetObject.setDefaultRowHeight(20.0);
+        // IMPORTANTE: No usar setDefaultRowHeight() porque el paquete excel (v4.0.6)
+        // inserta <sheetFormatPr> en el índice 0 antes de <dimension> y <sheetViews>,
+        // corrompiendo el esquema XML (/xl/worksheets/sheet1.xml) en Microsoft Excel.
         sheetObject.setRowHeight(0, 26.0);
+        for (int r = 1; r < totalSheetRows; r++) {
+          sheetObject.setRowHeight(r, 20.0);
+        }
       }
 
       var bytes = excel.encode();

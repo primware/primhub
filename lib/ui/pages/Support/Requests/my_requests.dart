@@ -364,13 +364,13 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
     final List<Widget> chips = [];
     final theme = Theme.of(context);
 
-    void addChip(String label, ActiveFilterType type) {
+    void addChip(String label, ActiveFilterType type, [dynamic value]) {
       final isCurrentYearChip = type == ActiveFilterType.year && label == 'Año: Año Actual';
       if (isCurrentYearChip) return; // Se renderiza en RequestFilterBar
       
       Widget chipWidget = InputChip(
         label: Text(label),
-        onDeleted: () => _removeFilter(type),
+        onDeleted: () => _removeFilter(type, value),
         deleteButtonTooltipMessage: 'Quitar',
         deleteIcon: const Icon(Icons.close, size: 18),
         labelStyle: TextStyle(color: theme.colorScheme.onSurfaceVariant),
@@ -382,14 +382,13 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
     }
 
     if (_selectedYears.isNotEmpty) {
-      String yearLabel = _selectedYears.length == 1
-          ? _selectedYears.first.toString()
-          : '${_selectedYears.length} años';
-      if (_selectedYears.length == 1 &&
-          _selectedYears.first == DateTime.now().year) {
-        yearLabel = 'Año Actual';
+      if (_selectedYears.length == 1 && _selectedYears.first == DateTime.now().year) {
+        addChip('Año: Año Actual', ActiveFilterType.year, _selectedYears.first);
+      } else {
+        for (final year in _selectedYears) {
+          addChip('Año: $year', ActiveFilterType.year, year);
+        }
       }
-      addChip('Año: $yearLabel', ActiveFilterType.year);
     }
     for (final bpId in _filters.bpIds) {
       String? bpName = _bpNameCache[bpId];
@@ -411,55 +410,53 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
           bpName = _isLoading ? 'Cargando...' : 'ID: $bpId';
         }
       }
-      addChip('Tercero: $bpName', ActiveFilterType.bp);
+      addChip('Tercero: $bpName', ActiveFilterType.bp, bpId);
     }
 
-    if (_filters.levels.isNotEmpty) {
-      addChip(
-        'Nivel: ${_filters.levels.length == 1 ? _filters.levels.first : "${_filters.levels.length} seleccionados"}',
-        ActiveFilterType.level,
+    for (final level in _filters.levels) {
+      addChip('Nivel: $level', ActiveFilterType.level, level);
+    }
+    for (final id in _filters.statusIds) {
+      final rawEntry = _statusIdMap.entries.firstWhere(
+        (e) => e.value == id,
+        orElse: () => const MapEntry('', 0),
       );
+      final String cleanName = rawEntry.key.isNotEmpty
+          ? cleanStatusName(rawEntry.key)
+          : (SUPPORT_STATUS_MAPPING[id] ?? 'Sin nombre');
+      final int? catId = GlobalCache.statusCategoryMap[id];
+      final String? catName = catId != null ? GlobalCache.statusCategoryNameMap[catId] : null;
+      final String chipLabel = (catName != null && catName.isNotEmpty)
+          ? 'Estado ($catName): $cleanName'
+          : 'Estado: $cleanName';
+      addChip(chipLabel, ActiveFilterType.status, id);
     }
-    if (_filters.statusIds.isNotEmpty || _filters.statuses.isNotEmpty) {
-      final total = _filters.statusIds.length + _filters.statuses.length;
-      String label = '';
-      if (total == 1) {
-        if (_filters.statusIds.isNotEmpty) {
-          final id = _filters.statusIds.first;
-          label =
-              SUPPORT_STATUS_MAPPING[id] ??
-              _statusIdMap.entries
-                  .firstWhere(
-                    (e) => e.value == id,
-                    orElse: () => const MapEntry('ID: 0', 0),
-                  )
-                  .key;
-          if (label == 'ID: 0') label = 'ID: $id';
-        } else {
-          label = _filters.statuses.first;
-        }
-      } else {
-        label = "$total seleccionados";
-      }
-      addChip('Estado: $label', ActiveFilterType.status);
+    for (final statusName in _filters.statuses) {
+      final String cleanName = cleanStatusName(statusName);
+      final matchEntry = _statusIdMap.entries.firstWhere(
+        (e) => cleanStatusName(e.key).toLowerCase() == cleanName.toLowerCase() || e.key == statusName,
+        orElse: () => const MapEntry('', 0),
+      );
+      final int? catId = matchEntry.value != 0 ? GlobalCache.statusCategoryMap[matchEntry.value] : null;
+      final String? catName = catId != null ? GlobalCache.statusCategoryNameMap[catId] : null;
+      final String chipLabel = (catName != null && catName.isNotEmpty)
+          ? 'Estado ($catName): $cleanName'
+          : 'Estado: $cleanName';
+      addChip(chipLabel, ActiveFilterType.status, statusName);
     }
-    if (_filters.requestTypeIds.isNotEmpty) {
-      String label = '';
-      if (_filters.requestTypeIds.length == 1) {
-        final id = _filters.requestTypeIds.first;
-        label = GlobalCache.requestTypes.entries
-            .firstWhere(
-              (e) => e.value == id,
-              orElse: () => const MapEntry('Tipo Desconocido', 0),
-            )
-            .key;
-      } else {
-        label = "${_filters.requestTypeIds.length} seleccionados";
-      }
-      addChip('Tipo: $label', ActiveFilterType.situation);
+    for (final id in _filters.requestTypeIds) {
+      final label = GlobalCache.requestTypes.entries
+          .firstWhere(
+            (e) => e.value == id,
+            orElse: () => const MapEntry('Tipo Desconocido', 0),
+          )
+          .key;
+      addChip('Tipo: $label', ActiveFilterType.situation, id);
     }
-    if (_filters.productChipIds.isNotEmpty) {
-      final chipId = _filters.productChipIds.first;
+    for (final sit in _filters.situations) {
+      addChip('Tipo: $sit', ActiveFilterType.situation, sit);
+    }
+    for (final chipId in _filters.productChipIds) {
       final found = GlobalCache.productChips.firstWhere(
         (c) => (c['id'] as num?)?.toInt() == chipId,
         orElse: () => <String, dynamic>{},
@@ -467,25 +464,16 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
       final chipName = found.isNotEmpty
           ? (found['Description'] ?? 'Ficha $chipId')
           : 'Ficha $chipId';
-      addChip(
-        'Ficha: ${_filters.productChipIds.length == 1 ? chipName : "${_filters.productChipIds.length} seleccionadas"}',
-        ActiveFilterType.productChip,
-      );
+      addChip('Ficha: $chipName', ActiveFilterType.productChip, chipId);
     }
-    if (_filters.categoryIds.isNotEmpty) {
-      String label = '';
-      if (_filters.categoryIds.length == 1) {
-        final id = _filters.categoryIds.first;
-        label = GlobalCache.categories.entries
-            .firstWhere(
-              (e) => e.value == id,
-              orElse: () => const MapEntry('Categoría Desconocida', 0),
-            )
-            .key;
-      } else {
-        label = "${_filters.categoryIds.length} seleccionados";
-      }
-      addChip('Categoría: $label', ActiveFilterType.search);
+    for (final id in _filters.categoryIds) {
+      final label = GlobalCache.categories.entries
+          .firstWhere(
+            (e) => e.value == id,
+            orElse: () => const MapEntry('Categoría Desconocida', 0),
+          )
+          .key;
+      addChip('Categoría: $label', ActiveFilterType.search, id);
     }
     for (final repId in _filters.salesRepIds) {
       final found = GlobalCache.salesReps.firstWhere(
@@ -495,7 +483,7 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
       final repName = found.isNotEmpty
           ? (found['Name'] ?? 'ID: $repId')
           : 'ID: $repId';
-      addChip('Rep. Comercial: $repName', ActiveFilterType.salesRep);
+      addChip('Rep. Comercial: $repName', ActiveFilterType.salesRep, repId);
     }
     for (final userId in _filters.userIds) {
       final found = _users.firstWhere(
@@ -505,7 +493,7 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
       final uName = found.isNotEmpty
           ? (found['Name'] ?? 'ID: $userId')
           : 'ID: $userId';
-      addChip('Usuario: $uName', ActiveFilterType.user);
+      addChip('Usuario: $uName', ActiveFilterType.user, userId);
     }
     if (_filters.createdFrom != null || _filters.createdTo != null) {
       String dateLabel = '';
@@ -535,38 +523,98 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
     );
   }
 
-  /// Elimina un filtro específico y actualiza la UI.
-  void _removeFilter(ActiveFilterType type) {
+  /// Elimina un filtro específico (o un elemento individual de una lista de filtros) y actualiza la UI.
+  void _removeFilter(ActiveFilterType type, [dynamic value]) {
     setState(() {
       switch (type) {
         case ActiveFilterType.bp:
-          _filters = _filters.copyWith(bpIds: []);
-          _bpId = null; // También limpia el ID del tercero
+          if (value != null) {
+            final updatedBpIds = _filters.bpIds.where((id) => id != value).toList();
+            _filters = _filters.copyWith(bpIds: updatedBpIds);
+            _bpId = updatedBpIds.isNotEmpty ? updatedBpIds.first : null;
+          } else {
+            _filters = _filters.copyWith(bpIds: []);
+            _bpId = null;
+          }
           break;
         case ActiveFilterType.level:
-          _filters = _filters.copyWith(levels: []);
+          if (value != null) {
+            _filters = _filters.copyWith(
+              levels: _filters.levels.where((l) => l != value).toList(),
+            );
+          } else {
+            _filters = _filters.copyWith(levels: []);
+          }
           break;
         case ActiveFilterType.status:
-          _filters = _filters.copyWith(statuses: [], statusIds: []);
+          if (value is int) {
+            _filters = _filters.copyWith(
+              statusIds: _filters.statusIds.where((id) => id != value).toList(),
+            );
+          } else if (value is String) {
+            _filters = _filters.copyWith(
+              statuses: _filters.statuses.where((s) => s != value).toList(),
+            );
+          } else {
+            _filters = _filters.copyWith(statuses: [], statusIds: []);
+          }
           break;
         case ActiveFilterType.situation:
-          _filters = _filters.copyWith(situations: [], requestTypeIds: []);
+          if (value is int) {
+            _filters = _filters.copyWith(
+              requestTypeIds: _filters.requestTypeIds.where((id) => id != value).toList(),
+            );
+          } else if (value is String) {
+            _filters = _filters.copyWith(
+              situations: _filters.situations.where((s) => s != value).toList(),
+            );
+          } else {
+            _filters = _filters.copyWith(situations: [], requestTypeIds: []);
+          }
           break;
         case ActiveFilterType.salesRep:
-          _filters = _filters.copyWith(salesRepIds: []);
+          if (value != null) {
+            _filters = _filters.copyWith(
+              salesRepIds: _filters.salesRepIds.where((id) => id != value).toList(),
+            );
+          } else {
+            _filters = _filters.copyWith(salesRepIds: []);
+          }
           break;
         case ActiveFilterType.user:
-          _filters = _filters.copyWith(userIds: []);
+          if (value != null) {
+            _filters = _filters.copyWith(
+              userIds: _filters.userIds.where((id) => id != value).toList(),
+            );
+          } else {
+            _filters = _filters.copyWith(userIds: []);
+          }
           break;
         case ActiveFilterType.search:
-          _filters = _filters.copyWith(categoryIds: []);
-          _searchController.clear();
+          if (value != null) {
+            _filters = _filters.copyWith(
+              categoryIds: _filters.categoryIds.where((id) => id != value).toList(),
+            );
+          } else {
+            _filters = _filters.copyWith(categoryIds: []);
+            _searchController.clear();
+          }
           break;
         case ActiveFilterType.year:
-          _selectedYears = [];
+          if (value != null) {
+            _selectedYears = _selectedYears.where((y) => y != value).toList();
+          } else {
+            _selectedYears = [];
+          }
           break;
         case ActiveFilterType.productChip:
-          _filters = _filters.copyWith(productChipIds: []);
+          if (value != null) {
+            _filters = _filters.copyWith(
+              productChipIds: _filters.productChipIds.where((id) => id != value).toList(),
+            );
+          } else {
+            _filters = _filters.copyWith(productChipIds: []);
+          }
           break;
         case ActiveFilterType.dateRange:
           _filters = _filters.copyWith(clearCreatedRange: true);
@@ -577,13 +625,7 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
       }
       _currentPage = 0; // Reinicia la paginación
     });
-    // Si se cambió el tercero, necesitamos reinicializar los datos para obtener los contratos correctos.
-    // De lo contrario, solo actualizamos las estadísticas localmente.
-    if (type == ActiveFilterType.bp) {
-      _initData();
-    } else {
-      _refreshRequest(fetchNetwork: false);
-    }
+    _refreshRequest(fetchNetwork: false);
   }
 
   Future<void> _showYearFilterModal() async {

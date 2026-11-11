@@ -712,7 +712,12 @@ class _RequestFilterModalState extends State<RequestFilterModal> {
                     hintText: AppLocale.allGenderNeutral.getString(context),
                     values: widget.statusIdMap.entries
                         .where((e) => _tempFilter.statusIds.contains(e.value))
-                        .map((e) => cleanStatusName(e.key))
+                        .map((e) {
+                          final clean = cleanStatusName(e.key);
+                          final catId = GlobalCache.statusCategoryMap[e.value];
+                          final catName = catId != null ? GlobalCache.statusCategoryNameMap[catId] : null;
+                          return (catName != null && catName.isNotEmpty) ? '$clean ($catName)' : clean;
+                        })
                         .toList(),
                     isLoading: _isLoadingMetadata && widget.statusIdMap.isEmpty,
                     isDisabled: false,
