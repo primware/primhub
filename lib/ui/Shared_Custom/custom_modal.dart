@@ -15,9 +15,15 @@ class CustomModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isMobile = MediaQuery.of(context).size.width < 600;
+    final mediaSize = MediaQuery.of(context).size;
+    final isMobile = mediaSize.width < 600;
+    final double hPad = isMobile ? 16.0 : 24.0;
+    final double vPad = isMobile ? 16.0 : 24.0;
 
     return Dialog(
+      insetPadding: isMobile
+          ? const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0)
+          : const EdgeInsets.symmetric(horizontal: 40.0, vertical: 24.0),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
       elevation: 8,
       insetAnimationDuration: Duration.zero, // Elimina la animación costosa de layout al abrir el teclado
@@ -30,7 +36,8 @@ class CustomModal extends StatelessWidget {
         child: Container(
           width: width ?? 400,
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width - 32,
+            maxWidth: mediaSize.width - 32,
+            maxHeight: mediaSize.height - 40,
           ),
           height: height,
           child: Column(
@@ -40,13 +47,18 @@ class CustomModal extends StatelessWidget {
             // Título fijo arriba
             if (titleWidget != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                padding: EdgeInsets.fromLTRB(hPad, vPad, hPad, 8),
                 child: titleWidget!,
               )
             else if (title != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-                child: Text(title!, style: theme.textTheme.titleLarge),
+                padding: EdgeInsets.fromLTRB(hPad, vPad, hPad, 8),
+                child: Text(
+                  title!,
+                  style: isMobile
+                      ? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)
+                      : theme.textTheme.titleLarge,
+                ),
               ),
             
             // Contenido (Scrollable o no)
@@ -54,7 +66,7 @@ class CustomModal extends StatelessWidget {
               Flexible(
                 child: scrollable
                     ? SingleChildScrollView(
-                        padding: const EdgeInsets.only(left: 24, right: 24, top: 16),
+                        padding: EdgeInsets.only(left: hPad, right: hPad, top: 12),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -62,7 +74,7 @@ class CustomModal extends StatelessWidget {
                             content!,
                             if (isMobile && actions != null && actions!.isNotEmpty)
                               Padding(
-                                padding: const EdgeInsets.only(top: 16.0, bottom: 24.0),
+                                padding: EdgeInsets.only(top: 16.0, bottom: vPad),
                                 child: Wrap(
                                   alignment: WrapAlignment.end,
                                   spacing: 10.0,
@@ -74,7 +86,7 @@ class CustomModal extends StatelessWidget {
                         ),
                       )
                     : Padding(
-                        padding: const EdgeInsets.only(left: 24, right: 24, top: 16),
+                        padding: EdgeInsets.only(left: hPad, right: hPad, top: 12),
                         child: content!,
                       ),
               ),
@@ -82,7 +94,7 @@ class CustomModal extends StatelessWidget {
             // Acciones fijas abajo (en Escritorio o si no es scrollable)
             if ((!isMobile || !scrollable) && actions != null && actions!.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.all(24.0),
+                padding: EdgeInsets.all(vPad),
                 child: Wrap(
                   alignment: WrapAlignment.end,
                   spacing: 10.0,

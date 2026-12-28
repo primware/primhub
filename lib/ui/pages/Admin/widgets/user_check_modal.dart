@@ -88,8 +88,11 @@ class _UserCheckModalState extends State<UserCheckModal> {
           ),
           if (matchingUsers.isNotEmpty) ...[
             const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 const Text('Resultados encontrados:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                 Text(

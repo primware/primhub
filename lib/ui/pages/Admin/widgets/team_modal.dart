@@ -44,6 +44,12 @@ class _TeamModalState extends State<TeamModal> {
 
   @override
   Widget build(BuildContext context) {
+    final mediaSize = MediaQuery.sizeOf(context);
+    final bool isMobile = mediaSize.width < 700;
+    final double modalHeight = isMobile
+        ? (mediaSize.height * 0.78).clamp(380.0, 600.0)
+        : 600.0;
+
     final displayUsers = widget.allUsers.where((u) {
       if (searchUserQuery.isEmpty) return true;
       final q = searchUserQuery.toLowerCase();
@@ -86,7 +92,7 @@ class _TeamModalState extends State<TeamModal> {
     return CustomModal(
       title: isEditing ? 'Editar Equipo: ${widget.team!['Name']}' : 'Crear Nuevo Equipo',
       width: 700,
-      height: 600,
+      height: modalHeight,
       scrollable: false,
       content: Column(
         children: [
@@ -191,11 +197,14 @@ class _TeamModalState extends State<TeamModal> {
                   final isSelected = selectedUserIds.contains(uId);
                   
                   return CheckboxListTile(
-                    title: Row(
+                    contentPadding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 16, vertical: 2),
+                    title: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(child: Text(u['Name'] ?? '')),
-                        if (isLeader) ...[
-                          const SizedBox(width: 8),
+                        Text(u['Name'] ?? ''),
+                        if (isLeader)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
@@ -208,19 +217,20 @@ class _TeamModalState extends State<TeamModal> {
                               children: [
                                 Icon(Icons.star, color: Theme.of(context).colorScheme.primary, size: 14),
                                 const SizedBox(width: 4),
-                                Text(
-                                  'Rep. Comercial / Supuesto Líder',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: Theme.of(context).colorScheme.primary,
+                                Flexible(
+                                  child: Text(
+                                    isMobile ? 'Rep. Comercial / Líder' : 'Rep. Comercial / Supuesto Líder',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ]
+                      ],
                     ),
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 2.0),

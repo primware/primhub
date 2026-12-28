@@ -1767,7 +1767,9 @@ class _CreateRequestDialogState extends State<CreateRequestDialog> {
               // SECCIÓN: Ficha de Producto (Solo para Soporte)
               if (!(widget.linkedRecordUU != null &&
                       widget.linkedRecordUU!.isNotEmpty) &&
-                  (AccessControl.isAdmin || AccessControl.isExtSupport)) ...[
+                  (AccessControl.isAdmin ||
+                      AccessControl.isExtSupport ||
+                      AccessControl.isSupport)) ...[
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

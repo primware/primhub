@@ -66,18 +66,24 @@ class SearchableDropdown<T> extends StatelessWidget {
     String Function(dynamic)? getSubtitle,
     required T Function(dynamic) getValue,
   }) async {
-    final double dialogHeight = MediaQuery.of(context).size.height * 0.6;
+    final mediaSize = MediaQuery.of(context).size;
+    final bool isMobile = mediaSize.width < 600;
+    final double dialogHeight = mediaSize.height * (isMobile ? 0.7 : 0.6);
     return showDialog<T>(
       context: context,
       builder: (context) {
         String searchQuery = '';
         return Dialog(
+          insetPadding: isMobile
+              ? const EdgeInsets.symmetric(horizontal: 16, vertical: 20)
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           insetAnimationDuration: Duration.zero,
           child: Container(
             width: 400,
+            constraints: BoxConstraints(maxWidth: mediaSize.width - 32),
             height: dialogHeight,
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isMobile ? 16 : 20),
             child: StatefulBuilder(
               builder: (context, setStateDialog) {
                 final filteredItems = items.where((item) {

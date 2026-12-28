@@ -56,7 +56,12 @@ Future<void> _hydratePreferences() async {
     final currentUrl = Uri.base.toString();
     if (!currentUrl.contains('hubtest.primware.net') &&
         !currentUrl.contains('hub.primware.net')) {
-      Endpoint.baseUrl = savedUrl;
+      if (savedUrl.contains('demo.primware.net')) {
+        Endpoint.baseUrl = 'https://primhub.primware.net';
+        await prefs.setString('api_base_url', 'https://primhub.primware.net');
+      } else {
+        Endpoint.baseUrl = savedUrl;
+      }
     }
   }
 

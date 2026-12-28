@@ -277,6 +277,7 @@ class _BPartnerFlowModalState extends State<BPartnerFlowModal> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final bool isMobile = MediaQuery.sizeOf(context).width < 700;
 
     if (!isCreating) {
       return CustomModal(
@@ -298,8 +299,11 @@ class _BPartnerFlowModalState extends State<BPartnerFlowModal> {
             ),
             if (matchingBPartners.isNotEmpty) ...[
               const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   const Text('Resultados encontrados:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                   Text(
@@ -462,86 +466,145 @@ class _BPartnerFlowModalState extends State<BPartnerFlowModal> {
                 ),
               ),
             ],
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: CustomTextField(
-                    label: 'Nombre *',
-                    controller: nameController,
+            if (isMobile) ...[
+              CustomTextField(
+                label: 'Nombre *',
+                controller: nameController,
+              ),
+              const SizedBox(height: 12),
+              CustomDropdown<int>(
+                label: 'Grupo de Tercero *',
+                value: bpGroupId,
+                items: bpGroups.map((g) {
+                  return DropdownMenuItem<int>(
+                    value: (g['id'] as num? ?? g['C_BP_Group_ID'] as num?)?.toInt(),
+                    child: Text(g['Name'] ?? '', overflow: TextOverflow.ellipsis),
+                  );
+                }).toList(),
+                onChanged: (val) => setState(() => bpGroupId = val),
+              ),
+              const SizedBox(height: 12),
+              CustomDropdown<int>(
+                label: 'Tipo de Identificación *',
+                value: taxIdTypeId,
+                items: taxIdTypes.map((t) {
+                  return DropdownMenuItem<int>(
+                    value: (t['id'] as num? ?? t['LCO_TaxIdType_ID'] as num?)?.toInt(),
+                    child: Text(t['Name'] ?? '', overflow: TextOverflow.ellipsis),
+                  );
+                }).toList(),
+                onChanged: (val) => setState(() => taxIdTypeId = val),
+              ),
+              const SizedBox(height: 12),
+              CustomTextField(
+                label: 'Código (Value) *',
+                controller: valueController,
+              ),
+              const SizedBox(height: 12),
+              CustomTextField(
+                label: 'Número Identificación',
+                controller: taxIdController,
+              ),
+              const SizedBox(height: 12),
+              CustomDropdown<int>(
+                label: 'Rep. Comercial',
+                value: salesRepId,
+                items: [
+                  const DropdownMenuItem<int>(
+                    value: null,
+                    child: Text('Ninguno'),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: CustomDropdown<int>(
-                    label: 'Grupo de Tercero *',
-                    value: bpGroupId,
-                    items: bpGroups.map((g) {
-                      return DropdownMenuItem<int>(
-                        value: (g['id'] as num? ?? g['C_BP_Group_ID'] as num?)?.toInt(),
-                        child: Text(g['Name'] ?? ''),
-                      );
-                    }).toList(),
-                    onChanged: (val) => setState(() => bpGroupId = val),
+                  ...GlobalCache.salesReps.map((sr) {
+                    return DropdownMenuItem<int>(
+                      value: (sr['id'] as num? ?? sr['AD_User_ID'] as num?)?.toInt(),
+                      child: Text(sr['Name'] ?? '', overflow: TextOverflow.ellipsis),
+                    );
+                  }),
+                ],
+                onChanged: (val) => setState(() => salesRepId = val),
+              ),
+            ] else ...[
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: CustomTextField(
+                      label: 'Nombre *',
+                      controller: nameController,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: CustomDropdown<int>(
-                    label: 'Tipo de Identificación *',
-                    value: taxIdTypeId,
-                    items: taxIdTypes.map((t) {
-                      return DropdownMenuItem<int>(
-                        value: (t['id'] as num? ?? t['LCO_TaxIdType_ID'] as num?)?.toInt(),
-                        child: Text(t['Name'] ?? ''),
-                      );
-                    }).toList(),
-                    onChanged: (val) => setState(() => taxIdTypeId = val),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  flex: 1,
-                  child: CustomTextField(
-                    label: 'Código (Value) *',
-                    controller: valueController,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 1,
-                  child: CustomTextField(
-                    label: 'Número Identificación',
-                    controller: taxIdController,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 1,
-                  child: CustomDropdown<int>(
-                    label: 'Rep. Comercial',
-                    value: salesRepId,
-                    items: [
-                      const DropdownMenuItem<int>(
-                        value: null,
-                        child: Text('Ninguno'),
-                      ),
-                      ...GlobalCache.salesReps.map((sr) {
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: CustomDropdown<int>(
+                      label: 'Grupo de Tercero *',
+                      value: bpGroupId,
+                      items: bpGroups.map((g) {
                         return DropdownMenuItem<int>(
-                          value: (sr['id'] as num? ?? sr['AD_User_ID'] as num?)?.toInt(),
-                          child: Text(sr['Name'] ?? ''),
+                          value: (g['id'] as num? ?? g['C_BP_Group_ID'] as num?)?.toInt(),
+                          child: Text(g['Name'] ?? '', overflow: TextOverflow.ellipsis),
                         );
-                      }),
-                    ],
-                    onChanged: (val) => setState(() => salesRepId = val),
+                      }).toList(),
+                      onChanged: (val) => setState(() => bpGroupId = val),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: CustomDropdown<int>(
+                      label: 'Tipo de Identificación *',
+                      value: taxIdTypeId,
+                      items: taxIdTypes.map((t) {
+                        return DropdownMenuItem<int>(
+                          value: (t['id'] as num? ?? t['LCO_TaxIdType_ID'] as num?)?.toInt(),
+                          child: Text(t['Name'] ?? '', overflow: TextOverflow.ellipsis),
+                        );
+                      }).toList(),
+                      onChanged: (val) => setState(() => taxIdTypeId = val),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 1,
+                    child: CustomTextField(
+                      label: 'Código (Value) *',
+                      controller: valueController,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 1,
+                    child: CustomTextField(
+                      label: 'Número Identificación',
+                      controller: taxIdController,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 1,
+                    child: CustomDropdown<int>(
+                      label: 'Rep. Comercial',
+                      value: salesRepId,
+                      items: [
+                        const DropdownMenuItem<int>(
+                          value: null,
+                          child: Text('Ninguno'),
+                        ),
+                        ...GlobalCache.salesReps.map((sr) {
+                          return DropdownMenuItem<int>(
+                            value: (sr['id'] as num? ?? sr['AD_User_ID'] as num?)?.toInt(),
+                            child: Text(sr['Name'] ?? '', overflow: TextOverflow.ellipsis),
+                          );
+                        }),
+                      ],
+                      onChanged: (val) => setState(() => salesRepId = val),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
             CustomTextField(
               label: 'Descripción',

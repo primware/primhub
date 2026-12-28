@@ -984,10 +984,12 @@ class _EditRequestDialogState extends State<EditRequestDialog> {
 
       if (isClosing) {
         if (_dateStartController.text.isNotEmpty) {
-          startDateToSend = "${_dateStartController.text}T00:00:00Z";
+          startDateToSend = ensureIsoDate(_dateStartController.text);
         }
         if (_dateCompleteController.text.isNotEmpty) {
-          closeDateToSend = "${_dateCompleteController.text}T00:00:00Z";
+          closeDateToSend = ensureIsoDate(_dateCompleteController.text);
+        } else {
+          closeDateToSend = DateTime.now().toUtc().toIso8601String();
         }
         statusIdToSend ??=
             _statusIdMap['9_Final Close'] ??

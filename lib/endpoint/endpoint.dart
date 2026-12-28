@@ -1,7 +1,10 @@
 class Envirioment {
   static bool get isProduction {
     final url = Uri.base.toString();
-    if (url.contains('hubtest.primware.net') || url.contains('localhost') || url.contains('127.0.0.1')) {
+    if (url.contains('hubtest.primware.net') ||
+        url.contains('primhub.primware.net') ||
+        url.contains('localhost') ||
+        url.contains('127.0.0.1')) {
       return false;
     }
     return true;
@@ -14,7 +17,7 @@ class Endpoint {
   static String _getInitialBaseUrl() {
     final url = Uri.base.toString();
     if (url.contains('localhost') || url.contains('127.0.0.1')) {
-      return "https://demo.primware.net";
+      return "https://primhub.primware.net";
     } else if (url.contains('hubtest.primware.net')) {
       return "https://primhub.primware.net";
     } else if (url.contains('hub.primware.net')) {

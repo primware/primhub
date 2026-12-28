@@ -51,12 +51,33 @@ String extractTime(String? val) {
 }
 
 String ensureIsoDate(String val) {
-  if (val.isEmpty) return "";
-  if (val.contains('T')) return val;
-  if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(val)) {
-    return "${val}T00:00:00Z";
+  final clean = val.trim();
+  if (clean.isEmpty) return "";
+
+  // Si ya es un timestamp ISO completo parseable, estandarizar a ISO 8601 UTC
+  final dt = DateTime.tryParse(clean);
+  if (dt != null) {
+    return dt.toUtc().toIso8601String();
   }
-  return val;
+
+  // Si viene con doble 'T' o sufijo corrupto (ej. 2026-09-15T19:00:00-05:00T00:00:00Z)
+  if (clean.contains('T')) {
+    final firstPart = clean.split('T')[0];
+    final dtFirst = DateTime.tryParse(firstPart);
+    if (dtFirst != null) {
+      return dtFirst.toUtc().toIso8601String();
+    }
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(firstPart)) {
+      return "${firstPart}T00:00:00Z";
+    }
+  }
+
+  // Si es fecha simple YYYY-MM-DD
+  if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(clean)) {
+    return "${clean}T00:00:00Z";
+  }
+
+  return clean;
 }
 
 String ensureIsoTime(String? dateContext, String time) {
@@ -1031,8 +1052,8 @@ Future<Map<String, dynamic>> updateRemoteRequest({
     if (qtySpent != null) data['QtySpent'] = qtySpent;
     if (estimatedDevHours != null) data['PrimHub_Estimated_development_hours'] = estimatedDevHours;
     
-    if (startDate != null) data['StartDate'] = startDate;
-    if (closeDate != null) data['CloseDate'] = closeDate;
+    if (startDate != null && startDate.isNotEmpty) data['StartDate'] = ensureIsoDate(startDate);
+    if (closeDate != null && closeDate.isNotEmpty) data['CloseDate'] = ensureIsoDate(closeDate);
 
     if (requestTypeId != null) data['R_RequestType_ID'] = {'id': requestTypeId};
     if (categoryId != null) data['R_Category_ID'] = {'id': categoryId};

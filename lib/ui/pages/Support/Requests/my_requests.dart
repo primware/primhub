@@ -1913,6 +1913,7 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                             onClearFilters: () {
                               setState(() {
                                 _filters = const RequestFilterModel();
+                                _chipFilterMode = ChipFilterMode.mixed;
                                 _searchController.clear();
                                 _isAscending = false;
                                 _currentPage = 0;
