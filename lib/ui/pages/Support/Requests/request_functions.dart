@@ -1487,7 +1487,23 @@ Future<bool> sendRequestStatusEmail({
         ).timeout(const Duration(seconds: 15));
         
         if (response.statusCode == 200 || response.statusCode == 201) {
-          CurrentLogMessage.add('sendRequestStatusEmail exitoso para usuario $targetUserId. Respuesta: ${response.body}', level: 'INFO', tag: 'sendRequestStatusEmail');
+          final String decodedBody = utf8.decode(response.bodyBytes);
+          bool isProcessError = false;
+          if (decodedBody.trim().isNotEmpty) {
+            try {
+              final decoded = jsonDecode(decodedBody);
+              if (decoded is Map && decoded['isError'] == true) {
+                isProcessError = true;
+              }
+            } catch (_) {}
+          }
+
+          if (isProcessError) {
+            CurrentLogMessage.add('sendRequestStatusEmail falló en proceso iDempiere para usuario $targetUserId: $decodedBody', level: 'ERROR', tag: 'sendRequestStatusEmail');
+            allSuccess = false;
+          } else {
+            CurrentLogMessage.add('sendRequestStatusEmail exitoso para usuario $targetUserId. Respuesta: $decodedBody', level: 'INFO', tag: 'sendRequestStatusEmail');
+          }
         } else {
           CurrentLogMessage.add('sendRequestStatusEmail falló para usuario $targetUserId: ${response.statusCode}, ${response.body}', level: 'ERROR', tag: 'sendRequestStatusEmail');
           allSuccess = false;

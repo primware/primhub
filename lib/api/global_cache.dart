@@ -319,15 +319,19 @@ class GlobalCache {
 
   static bool _isSyncing = false;
   static Completer<void>? _syncCompleter;
+  static const int _maxSyncRetries = 3;
+  static int _failedSyncAttempts = 0;
 
   /// Sincroniza los datos de la caché con el servidor.
   static Future<void> syncData({bool force = false, ValueNotifier<double>? progressNotifier}) async {
     if (isDataLoaded && !force) return;
+    if (!force && _failedSyncAttempts >= _maxSyncRetries) return;
 
     // Si ya hay una sincronización en curso, esperamos a que termine
     if (_isSyncing) {
-
-      await _syncCompleter?.future;
+      try {
+        await _syncCompleter?.future;
+      } catch (_) {}
       return;
     }
 
@@ -345,12 +349,20 @@ class GlobalCache {
       // Lanzar Fase 2 (datos pesados/históricos) sin bloquear el flujo principal
       _loadPhase2HistoricalData(progressNotifier: progressNotifier);
       
+      _failedSyncAttempts = 0;
       isDataLoaded = true;
       if (!(_syncCompleter?.isCompleted ?? true)) _syncCompleter?.complete();
     } catch (e) {
-      if (!(_syncCompleter?.isCompleted ?? true)) _syncCompleter?.completeError(e);
-      // Marcamos como cargado para no reintentar infinitamente si el error es persistente
-      isDataLoaded = true;
+      _failedSyncAttempts++;
+      isDataLoaded = false;
+      CurrentLogMessage.add(
+        'Error en syncData (intento $_failedSyncAttempts/$_maxSyncRetries): $e',
+        level: 'ERROR',
+        tag: 'GlobalCache',
+      );
+      if (!(_syncCompleter?.isCompleted ?? true)) _syncCompleter?.complete();
+      if (!(_phase2Completer?.isCompleted ?? true)) _phase2Completer?.complete();
+      if (!(_phase2bCompleter?.isCompleted ?? true)) _phase2bCompleter?.complete();
     } finally {
       _isSyncing = false;
       _syncCompleter = null;
@@ -459,14 +471,16 @@ class GlobalCache {
 
     } catch (e) {
       isFullyLoaded = true;
-      if (!(_phase2Completer?.isCompleted ?? true)) _phase2Completer?.completeError(e);
-      if (!(_phase2bCompleter?.isCompleted ?? true)) _phase2bCompleter?.completeError(e);
+      CurrentLogMessage.add('Error en _loadPhase2HistoricalData: $e', level: 'ERROR', tag: 'GlobalCache');
+      if (!(_phase2Completer?.isCompleted ?? true)) _phase2Completer?.complete();
+      if (!(_phase2bCompleter?.isCompleted ?? true)) _phase2bCompleter?.complete();
     }
   }
 
   // --- Utilidades de Gestión ---
 
   static void clear() {
+    _failedSyncAttempts = 0;
     extSupportBpIds.clear();
     projects.clear();
     requests.clear();

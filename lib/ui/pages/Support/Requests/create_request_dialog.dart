@@ -1422,16 +1422,20 @@ class _CreateRequestDialogState extends State<CreateRequestDialog> {
     if (isFullAccess &&
         (_selectedType == 'Service Request' ||
             _dateStartController.text.isNotEmpty)) {
-      // Corregimos el envío de fechas y horas combinándolas
-      String startDate = _dateStartController.text;
-      String endDate = _dateCompleteController.text;
+      // Estandarizamos las fechas con ensureIsoDate (evita desfase de 1 día por medianoche UTC)
+      final String startDate = _dateStartController.text.trim();
+      final String endDate = _dateCompleteController.text.trim();
 
-      data['DateStartPlan'] = "${startDate}T00:00:00Z";
-      data['DateCompletePlan'] = "${endDate}T00:00:00Z";
-
-      // Fecha de Inicio y Cierre reales (solicitado)
-      data['StartDate'] = "${startDate}T00:00:00Z";
-      data['CloseDate'] = "${endDate}T00:00:00Z";
+      if (startDate.isNotEmpty) {
+        final String isoStart = ensureIsoDate(startDate);
+        data['DateStartPlan'] = isoStart;
+        data['StartDate'] = isoStart;
+      }
+      if (endDate.isNotEmpty) {
+        final String isoEnd = ensureIsoDate(endDate);
+        data['DateCompletePlan'] = isoEnd;
+        data['CloseDate'] = isoEnd;
+      }
 
       // Cantidad usada (solicitado) en lugar de horas/minutos separados
       if (qty > 0) {
